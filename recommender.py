@@ -1,10 +1,4 @@
 import json
-import faiss
-import numpy as np
-from sentence_transformers import SentenceTransformer
-
-model = SentenceTransformer("all-MiniLM-L6-v2")
-index = faiss.read_index("data/faiss.index")
 
 with open("data/catalog.json", "r", encoding="utf-8") as f:
     catalog = json.load(f)
@@ -31,15 +25,24 @@ def keyword_search(query):
     return [item for _, item in matches]
 
 
-def embedding_search(query, k=5):
-    vector = model.encode([query])
+def recommend(query, top_k=5):
+    query = query.lower()
+    scored = []
 
-    distances, indices = index.search(
-        np.array(vector).astype("float32"),
-        k
-    )
+    for item in catalog:
+        text = (
+            item.get("name", "") + " " +
+            item.get("description", "") + " " +
+            item.get("test_type", "")
+        ).lower()
 
-    return [catalog[i] for i in indices[0]]
+        score = sum(word in text for word in query.split())
+
+        if score > 0:
+            scored.append((score, item))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:top_k]]
 
 
 def search_assessments(query, k=5):
